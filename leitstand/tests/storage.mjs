@@ -1,0 +1,52 @@
+import {Miniflare} from 'miniflare';
+import {readFile,readdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const files=(await readdir('dist/server',{recursive:true})).filter(p=>p.endsWith('.js'));const modules=['index.js',...files.filter(p=>p!=='index.js')].map(p=>({type:'ESModule',path:'dist/server/'+p}));
+const mf=new Miniflare({modules,modulesRoot:'dist/server',compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],bindings:{CEO_IMPORT_KEY:'isolated-test-key'},d1Databases:{DB:'test-ceo'},assets:{directory:'dist/client',routerConfig:{has_user_worker:true},assetConfig:{run_worker_first:true}}});
+try{
+const db=await mf.getD1Database('DB');await db.prepare(await readFile('drizzle/0000_glorious_changeling.sql','utf8')).run();
+await db.prepare(await readFile('drizzle/0001_damp_jackpot.sql','utf8')).run();
+await db.prepare(await readFile('drizzle/0002_ceo_sync.sql','utf8')).run();
+const id=crypto.randomUUID();const data={id,title:'Test · Aufgabe',category:'Wartung',owner:'Test',due:'2026-11-07',priority:'Hoch',status:'Offen',repeat:'Monatlich',kind:'Aufgabe',notes:'',proof:'',proofNeeded:true,checklist:[{text:'Beleg prüfen',done:false}],draft:true};
+const headers={'Content-Type':'application/json','oai-authenticated-user-id':'test-owner','oai-authenticated-user-email':'test@example.test'};
+const call=(d,h=headers)=>mf.dispatchFetch('https://test.local/api/records',{method:d?'POST':'GET',headers:h,...(d?{body:JSON.stringify(d)}:{})});
+let r=await call(data);assert.equal(r.status,200,await r.clone().text());let saved=await r.json();assert.equal(saved.revision,1);
+r=await call();assert.equal((await r.json())[0].id,id);console.log('PASS create and independent readback');
+r=await call({...saved,status:'Erledigt',checklist:[{text:'Beleg prüfen',done:true}]});assert.equal(r.status,200);saved=await r.json();assert.equal(saved.revision,2);assert.equal(saved.history.length,2);console.log('PASS update and server history');
+r=await call(data);assert.equal(r.status,409);console.log('PASS stale revision blocked');
+r=await call(null,{});assert.equal(r.status,401);r=await call(data,{});assert.equal(r.status,401);console.log('PASS anonymous reads/writes blocked');
+r=await call(null,{...headers,'oai-authenticated-user-id':'another-user'});assert.deepEqual(await r.json(),[]);r=await call(saved,{...headers,'oai-authenticated-user-id':'another-user'});assert.equal(r.status,403);console.log('PASS owner isolation');
+r=await call(saved,{...headers,origin:'https://foreign.example'});assert.equal(r.status,403);console.log('PASS foreign origin blocked');
+const dupe={...data,id:crypto.randomUUID()};const results=await Promise.all([call(dupe),call(dupe)]);assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);console.log('PASS concurrent duplicate creation blocked');
+r=await call({...data,id:crypto.randomUUID(),title:''});assert.equal(r.status,400);console.log('PASS input validation');
+r=await call({...data,id:crypto.randomUUID(),evidenceStatus:'Geprüft',proof:'Link'});assert.equal(r.status,400);
+r=await call({...data,id:crypto.randomUUID(),followUp:'2026-11-10',dueBasis:'Vorschlag',ownerBasis:'Ungeprüft',evidenceStatus:'Geprüft',proof:'Geprüftes Dokument',evidenceCheckedAt:'2026-11-08',evidenceCheckedBy:'Testprüfung'});assert.equal(r.status,200);const verified=await r.json();r=await call();const reread=(await r.json()).find(i=>i.id===verified.id);assert.equal(reread.followUp,'2026-11-10');assert.equal(reread.evidenceCheckedBy,'Testprüfung');assert.equal(reread.dueBasis,'Vorschlag');console.log('PASS required evidence metadata and independent readback of draft fields');
+const imported={...data,id:crypto.randomUUID(),repeat:'Keine',sourceId:'TEST-IMPORT',sourceUrl:'https://example.com/source',sourceDate:'test',sourceStatus:'Offen',referenceOnly:true};
+const importCall=(d,key='isolated-test-key')=>mf.dispatchFetch('https://test.local/api/import',{method:d?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},...(d?{body:JSON.stringify(d)}:{})});
+r=await importCall([imported]);assert.equal(r.status,200);assert.equal((await r.json()).inserted,1);
+r=await importCall([imported]);assert.equal((await r.json()).inserted,0);
+r=await call();let merged=await r.json();let imp=merged.find(x=>x.id===imported.id);assert.equal(imp.revision,0);
+r=await call({...imp,title:'Eigener Entwurf',followUp:'2026-11-12',consequence:'Eigene Bewertung',martinAction:'Freigabe',martinQuestion:'Freigeben?',waitingFor:'Testbetrieb',waitingOn:'Termin'});assert.equal(r.status,200);
+r=await importCall([imported]);assert.equal((await r.json()).inserted,0);
+r=await call();merged=await r.json();assert.equal(merged.filter(x=>x.id===imported.id).length,1);assert.equal(merged.find(x=>x.id===imported.id).title,'Eigener Entwurf');
+r=await importCall(null,'wrong');assert.equal(r.status,401);
+console.log('PASS import, re-import deduplication, merged list, protected user edit and import authorization');
+
+
+const sourceComparison={current:{label:'Fachprotokoll',date:'2026-11-08',url:'https://example.com/current'},earlier:{label:'Register',date:'2026-11-07',url:'https://example.com/earlier'},resolution:'Termin korrigiert.'};
+const snapshot={expectedRevision:0,checkedAt:'2026-11-08T09:00:00Z',sourceVersion:'31',sourceDate:'2026-11-08',records:[{...imported,nextAction:'Lieferantenantwort prüfen',sourceComparison,missingProof:'Durchführung',verifiedAt:'2026-11-08T09:00:00Z'}],gaps:[],summary:'Test'};
+const sync=(body,key='isolated-test-key')=>mf.dispatchFetch('https://test.local/api/sync',{method:body?'PUT':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},...(body?{body:JSON.stringify(body)}:{})});
+r=await sync(snapshot);assert.equal(r.status,200,await r.clone().text());
+r=await call();imp=(await r.json()).find(x=>x.id===imported.id);assert.equal(imp.title,'Eigener Entwurf');assert.equal(imp.latestSource.nextAction,'Lieferantenantwort prüfen');assert.equal(imp.manualOverride,true);assert.equal(imp.followUp,'2026-11-12');assert.equal(imp.consequence,'Eigene Bewertung');assert.equal(imp.martinAction,'Freigabe');assert.equal(imp.martinQuestion,'Freigeben?');assert.equal(imp.waitingFor,'Testbetrieb');assert.equal(imp.waitingOn,'Termin');assert.equal(imp.sourceComparison,undefined);assert.deepEqual(imp.latestSource.sourceComparison,sourceComparison);
+r=await sync(snapshot);assert.equal(r.status,409);
+r=await sync({...snapshot,expectedRevision:1,records:[{...snapshot.records[0],sourceComparison:{...sourceComparison,current:{...sourceComparison.current,date:'2026-11-06'}}}]});assert.equal(r.status,400);
+r=await sync({...snapshot,expectedRevision:1,records:[{...snapshot.records[0],sourceComparison:{...sourceComparison,current:{...sourceComparison.current,url:'javascript:alert(1)'}}}]});assert.equal(r.status,400);
+r=await sync({...snapshot,expectedRevision:1,checkedAt:'2026-11-07T09:00:00Z'});assert.equal(r.status,409);
+r=await sync({...snapshot,expectedRevision:1,records:[]});assert.equal(r.status,409);
+r=await sync({...snapshot,expectedRevision:1,records:[snapshot.records[0],snapshot.records[0]]});assert.equal(r.status,400);
+r=await mf.dispatchFetch('https://test.local/api/sync',{method:'PUT',headers:{origin:'https://foreign.example'},body:JSON.stringify(snapshot)});assert.equal(r.status,403);
+r=await mf.dispatchFetch('https://test.local/api/overview');assert.equal(r.status,401);
+r=await mf.dispatchFetch('https://test.local/api/overview',{headers});assert.equal(r.status,200);assert.equal((await r.json()).sourceVersion,'31');
+const writes=await Promise.all([sync({...snapshot,expectedRevision:1}),sync({...snapshot,expectedRevision:1})]);assert.deepEqual(writes.map(r=>r.status).sort(),[200,409]);
+console.log('PASS snapshot CAS, concurrency, stale rejection, missing-source rejection, duplicate rejection, protected manual overrides and private overview');
+}finally{await mf.dispose()}

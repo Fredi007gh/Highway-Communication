@@ -14,7 +14,10 @@ Stand: 28.11.2026 · Legende: ✅ bestätigt · ❌ fehlgeschlagen/offen · 🔨
 ## CEO-Leitstand
 | Punkt | Status | Nachweis / Bemerkung |
 |---|---|---|
-| Bisheriger Code (aus ChatGPT-Phase) im Repo | ❌ | noch nicht übernommen; ungeprüft, ob vorhanden |
+| Quellcode v21 (ChatGPT Sites, Stand 21.11.2026) im Repo | ✅ | aus Google Drive „Highway-Infos_Quellcode_v21.zip“ nach `leitstand/` übernommen |
+| Mitgelieferte Tests (`node --test tests/*.test.mjs`) | ✅ | 17 von 17 bestanden am 28.11.2026 (Node 22) |
+| Build und Betrieb außerhalb von ChatGPT Sites | ❌ | ungeprüft; Code ist an ChatGPT Sites / Cloudflare gebunden |
+| Neuere Version als v21 in ChatGPT | ❌ | ungeprüft; Martin sieht nach |
 
 ## Berichtswesen
 | Punkt | Status | Nachweis / Bemerkung |

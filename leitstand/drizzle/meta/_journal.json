@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1794120461284,
+      "tag": "0000_glorious_changeling",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794123387807,
+      "tag": "0001_damp_jackpot",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794128400000,
+      "tag": "0002_ceo_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1794241377569,
+      "tag": "0003_milky_madrox",
+      "breakpoints": true
+    }
+  ]
+}

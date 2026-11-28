@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {saveRecord} from '../lib/save-record.mjs';
+const draft={id:'test',revision:2,title:'Auftrag',nextAction:'Prüfen',due:'2026-11-10',checklist:[]};
+const saved={...draft,revision:3,updated:'server',history:['server']};
+let writes=0;
+let result=await saveRecord(draft,async(url,opts)=>{if(opts.method){writes++;throw new TypeError('Failed to fetch');}return Response.json([saved]);});
+assert.equal(result.recovered,true);assert.equal(writes,1);assert.equal(result.record.due,draft.due);
+result=await saveRecord(draft,async(url,opts)=>opts.method?Response.json({error:'Konflikt'},{status:409}):Response.json([saved]));assert.equal(result.recovered,true);
+await assert.rejects(saveRecord(draft,async(url,opts)=>opts.method?Response.json({error:'Konflikt'},{status:409}):Response.json([{...saved,nextAction:'Anderer Auftrag'}])),/weicht/);
+await assert.rejects(saveRecord(draft,async()=>{throw new TypeError('Failed to fetch')}),/nicht bestätigt/);
+let reads=0;await assert.rejects(saveRecord(draft,async(url,opts)=>{if(!opts.method)reads++;return Response.json({error:'Ungültige Daten'},{status:400});}),/Ungültige Daten/);assert.equal(reads,0);
+result=await saveRecord(draft,async()=>Response.json(saved));assert.equal(result.recovered,false);
+console.log('6 save-recovery cases passed');
