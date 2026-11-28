@@ -12,6 +12,9 @@ Stand: 28.11.2026 · Legende: ✅ bestätigt · ❌ fehlgeschlagen/offen · 🔨
 | Rollout auf die Geräte | ❌ | offen; folgt nach erfolgreichem Pia-Pilot (Vermutung, kein Termin) |
 
 ## CEO-Leitstand
+
+> ❌ **Außer Betrieb** seit Kündigung des ChatGPT-Kontos (gemeldet 28.11.2026). Neuaufbau unabhängig von ChatGPT erforderlich.
+
 | Punkt | Status | Nachweis / Bemerkung |
 |---|---|---|
 | Quellcode v21 (ChatGPT Sites, Stand 21.11.2026) im Repo | ✅ | aus Google Drive „Highway-Infos_Quellcode_v21.zip“ nach `leitstand/` übernommen |
@@ -31,6 +34,14 @@ Stand: 28.11.2026 · Legende: ✅ bestätigt · ❌ fehlgeschlagen/offen · 🔨
 | Punkt | Status | Nachweis / Bemerkung |
 |---|---|---|
 | Ausbau gemeinsam mit Claude | ❌ | geplant |
+
+## Sicherheit nach ChatGPT-Kündigung
+| Punkt | Status | Bemerkung |
+|---|---|---|
+| Client-Secret der Entra-App „CEO-Leitstand-Bridge“ (Client ID d4b5e08b-…) widerrufen | ❌ | Secret lag in ChatGPT Sites, gültig bis 08.05.2027 |
+| Power-Automate-Flow „CEO-Leitstand-Bridge – Pilot Martin“ ausschalten | ❌ | offen |
+| Offene Pia-Pilotaufgaben in Planner/Teams sichten | ❌ | Prüflauf ist weggefallen |
+| Daten des Leitstands (Vorgänge) gesichert? | ❌ | ungeprüft |
 
 ## Infrastruktur
 | Punkt | Status | Nachweis / Bemerkung |
